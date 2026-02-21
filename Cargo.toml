@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/engine", "crates/server"]
+exclude = ["bots/rust/simple_bot"]
 resolver = "2"
 
 [workspace.dependencies]
