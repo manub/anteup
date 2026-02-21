@@ -229,3 +229,81 @@ pub async fn delete_table(
             .into_response(),
     }
 }
+
+/// GET /api/admin/bots
+pub async fn list_bots(
+    State(state): State<AppState>,
+) -> impl IntoResponse {
+    match crate::db::bots::list_bots(&state.db).await {
+        Ok(bots) => Json(serde_json::json!({ "bots": bots })).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "Failed to list bots");
+            (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+                "error": "internal_error",
+                "message": "Failed to list bots"
+            }))).into_response()
+        }
+    }
+}
+
+/// DELETE /api/admin/bots/:id
+pub async fn deactivate_bot(
+    State(state): State<AppState>,
+    axum::extract::Path(bot_id): axum::extract::Path<String>,
+) -> impl IntoResponse {
+    match crate::db::bots::deactivate_bot(&state.db, &bot_id).await {
+        Ok(true) => {
+            tracing::info!(bot_id = %bot_id, "Bot deactivated");
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Ok(false) => (StatusCode::NOT_FOUND, Json(serde_json::json!({
+            "error": "not_found",
+            "message": "Bot not found or already deactivated"
+        }))).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "Failed to deactivate bot");
+            (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+                "error": "internal_error",
+                "message": "Failed to deactivate bot"
+            }))).into_response()
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct UpdateBotRequest {
+    pub status: String,
+}
+
+/// PATCH /api/admin/bots/:id
+pub async fn update_bot(
+    State(state): State<AppState>,
+    axum::extract::Path(bot_id): axum::extract::Path<String>,
+    Json(req): Json<UpdateBotRequest>,
+) -> impl IntoResponse {
+    let valid_statuses = ["active", "banned", "deactivated"];
+    if !valid_statuses.contains(&req.status.as_str()) {
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({
+            "error": "invalid_status",
+            "message": format!("Status must be one of: {}", valid_statuses.join(", "))
+        }))).into_response();
+    }
+
+    match crate::db::bots::update_bot_status(&state.db, &bot_id, &req.status).await {
+        Ok(true) => {
+            tracing::info!(bot_id = %bot_id, status = %req.status, "Bot status updated");
+            Json(serde_json::json!({ "status": req.status })).into_response()
+        }
+        Ok(false) => (StatusCode::NOT_FOUND, Json(serde_json::json!({
+            "error": "not_found",
+            "message": "Bot not found"
+        }))).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "Failed to update bot");
+            (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+                "error": "internal_error",
+                "message": "Failed to update bot"
+            }))).into_response()
+        }
+    }
+}
