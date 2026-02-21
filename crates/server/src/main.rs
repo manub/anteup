@@ -1,8 +1,11 @@
+mod api;
 mod app_state;
 mod config;
+mod db;
 mod table_handle;
 
-use axum::{routing::get, Router};
+use axum::routing::{get, post};
+use axum::Router;
 use tracing_subscriber::EnvFilter;
 
 use crate::app_state::AppState;
@@ -27,6 +30,7 @@ async fn main() -> anyhow::Result<()> {
 
     let app = Router::new()
         .route("/api/health", get(health))
+        .route("/api/bots/register", post(api::bot::register_bot))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&config.addr).await?;
