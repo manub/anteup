@@ -2,9 +2,12 @@ mod api;
 mod app_state;
 mod config;
 mod db;
+mod table_actor;
 mod table_handle;
+mod ws;
 
-use axum::routing::{get, post};
+use axum::middleware as axum_mw;
+use axum::routing::{delete, get, post};
 use axum::Router;
 use tracing_subscriber::EnvFilter;
 
@@ -28,9 +31,19 @@ async fn main() -> anyhow::Result<()> {
 
     let state = AppState::new(db, config.clone());
 
+    // Admin routes (JWT protected)
+    let admin_routes = Router::new()
+        .route("/tables", post(api::admin::create_table))
+        .route("/tables", get(api::admin::list_tables))
+        .route("/tables/{id}", delete(api::admin::delete_table))
+        .layer(axum_mw::from_fn_with_state(state.clone(), api::admin::require_admin));
+
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/bots/register", post(api::bot::register_bot))
+        .route("/api/admin/login", post(api::admin::admin_login))
+        .nest("/api/admin", admin_routes)
+        .route("/ws/play", get(ws::bot_session::ws_handler))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&config.addr).await?;
