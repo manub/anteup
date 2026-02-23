@@ -1,5 +1,23 @@
+# Rust
 /target
+bots/rust/*/target/
+bots/rust/*/Cargo.lock
+
+# Node
 gui/node_modules
 gui/dist
+
+# Python
+__pycache__/
+
+# Database
 *.db
+
+# Environment
 .env
+
+# Firebase
+firebase-debug.log
+
+# Claude Code
+.claude/
